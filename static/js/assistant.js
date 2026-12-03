@@ -14,6 +14,7 @@
 
   const speech = new SpeechOutput();
   let lang = store.get('lang', 'en-US'), state = 'idle', errorTimer = null, activeReq = null;
+  let theme = store.get('theme', 'lavender') === 'midnight' ? 'midnight' : 'lavender';
   let enhMaster = store.get('enh_master', true), enhAudio = store.get('enh_audio', true),
       enhText = store.get('enh_text', true), enhPreset = store.get('enh_preset', 'balanced');
   let lastClarityAt = 0, navToken = 0, lastReply = '';
@@ -216,10 +217,10 @@
     if (!isDashboard()) return;
     $('s-pending').textContent = s.counts.pending; $('s-today').textContent = s.counts.due_today;
     $('s-done').textContent = s.counts.completed; $('s-meet').textContent = s.counts.meetings_today;
-    fill('l-meet', s.meetings, 'No upcoming meetings.', (d, m) => { d.append(el('b', '', m.title), el('small', '', m.when + (m.location ? ' · ' + m.location : ''))); });
-    fill('l-rem', s.reminders, 'No upcoming reminders.', (d, r) => { d.append(el('b', '', r.title), el('small', '', r.when)); });
-    fill('l-act', s.activity, 'No voice commands yet.', (d, a) => { d.append(el('b', '', '“' + a.command + '”'), el('small', '', a.intent + ' · ' + a.when)); });
-    fill('l-doc', s.documents, 'No documents uploaded.', (d, x) => { d.append(el('b', '', x.title), el('small', '', x.when + (x.summarized ? ' · summarized' : ''))); });
+    fill('l-meet', (s.meetings || []).slice(0, 3), 'No upcoming meetings.', (d, m) => { d.append(el('b', '', m.title), el('small', '', m.when + (m.location ? ' · ' + m.location : ''))); });
+    fill('l-rem', (s.reminders || []).slice(0, 3), 'No upcoming reminders.', (d, r) => { d.append(el('b', '', r.title), el('small', '', r.when)); });
+    fill('l-act', s.activity || [], 'No voice commands yet.', (d, a) => { d.append(el('b', '', '“' + a.command + '”'), el('small', '', a.intent + ' · ' + a.when)); });
+    fill('l-doc', (s.documents || []).slice(0, 3), 'No documents uploaded.', (d, x) => { d.append(el('b', '', x.title), el('small', '', x.when + (x.summarized ? ' · summarized' : ''))); });
   }
   async function refresh() {
     if (!isDashboard()) return;
@@ -347,6 +348,17 @@
     $('clock-time').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
+  function applyTheme(next) {
+    theme = next === 'midnight' ? 'midnight' : 'lavender';
+    document.documentElement.dataset.theme = theme;
+    store.set('theme', theme);
+    if ($('theme-label')) $('theme-label').textContent = theme === 'midnight' ? 'Lavender theme' : 'Midnight theme';
+    document.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.themePick === theme);
+      btn.setAttribute('aria-pressed', String(btn.dataset.themePick === theme));
+    });
+  }
+
   /* ---------- page mount (dashboard & section pages) ---------- */
   function updateSidebarActive() {
     const path = window.location.pathname;
@@ -360,6 +372,10 @@
     const dash = isDashboard();
     shell.dataset.onDashboard = String(dash);
     updateSidebarActive();
+    applyTheme(theme);
+    document.querySelectorAll('[data-theme-pick]').forEach((btn) => {
+      btn.addEventListener('click', () => applyTheme(btn.dataset.themePick));
+    });
     if (!dash) {
       canvas = ctx = null;
       setState(state);
@@ -396,6 +412,10 @@
     });
 
     fillVoices();
+    if ($('lang-select')) {
+      $('lang-select').value = lang;
+      $('lang-select').addEventListener('change', (e) => { lang = e.target.value; speech.lang = lang; store.set('lang', lang); fillVoices(); });
+    }
     document.querySelectorAll('input[name=lang]').forEach((r) => {
       r.checked = r.value === lang;
       r.addEventListener('change', () => { lang = r.value; speech.lang = lang; store.set('lang', lang); fillVoices(); });
@@ -439,6 +459,7 @@
   if ($('mini-start')) $('mini-start').addEventListener('click', startListening);
   if ($('mini-stop')) $('mini-stop').addEventListener('click', stopAll);
   if ($('mini-mute')) { $('mini-mute').addEventListener('click', toggleMute); if (!speech.supported) $('mini-mute').disabled = true; }
+  if ($('theme-toggle')) $('theme-toggle').addEventListener('click', () => applyTheme(theme === 'midnight' ? 'lavender' : 'midnight'));
 
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state !== 'idle') stopAll(); });
   document.addEventListener('click', (e) => {

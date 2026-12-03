@@ -233,6 +233,15 @@ class OfficeVoiceTests(TestCase):
 
         dash = self.c.get(reverse("dashboard"))
         self.assertContains(dash, 'data-on-dashboard="true"')
+        self.assertContains(dash, 'id="lang-select"')
+        self.assertContains(dash, 'id="theme-toggle"')
+        self.assertContains(dash, 'Up next')
+        self.assertNotContains(dash, 'Recent activity')
+
+        settings_pg = self.c.get(reverse("settings_page"))
+        self.assertContains(settings_pg, 'data-theme-pick="lavender"')
+        self.assertContains(settings_pg, 'data-theme-pick="midnight"')
+
         tasks_pg = self.c.get(reverse("tasks_page"))
         self.assertContains(tasks_pg, 'data-on-dashboard="false"')
         self.assertContains(tasks_pg, 'id="agent-bar"')

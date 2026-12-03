@@ -17,9 +17,12 @@
       <a class="nav {% if current == 'meetings_page' %}on{% endif %}" href="{% url 'meetings_page' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-meetings"/></svg>Meetings</a>
       <a class="nav {% if current == 'settings_page' %}on{% endif %}" href="{% url 'settings_page' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-settings"/></svg>Settings</a>
     </nav>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}
-      <button class="nav logout" type="submit"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-logout"/></svg>Logout</button>
-    </form>
+    <div class="sidebar-foot">
+      <button class="nav theme-btn" id="theme-toggle" type="button" aria-label="Switch theme"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-theme"/></svg><span id="theme-label">Midnight theme</span></button>
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <button class="nav logout" type="submit"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-logout"/></svg>Logout</button>
+      </form>
+    </div>
   </aside>
   <div class="workspace">
     <section class="agent-bar card" id="agent-bar" aria-label="AI Voice Agent">

@@ -1,7 +1,20 @@
 {% extends "app_base.html" %}
 {% block title %}Settings{% endblock %}
 {% block main %}
-<header class="topbar"><div><h1>Settings</h1><p class="muted">Voice and language options are on the <a href="{% url 'dashboard' %}">dashboard</a>.</p></div></header>
+<header class="topbar"><div><h1>Settings</h1><p class="muted">Manage appearance, account details, and voice history.</p></div></header>
+<section class="card"><h2>Theme</h2>
+  <p class="muted">Choose between the default Lavender Light theme and the Midnight Dark alternative.</p>
+  <div class="theme-grid">
+    <button type="button" class="theme-opt" data-theme-pick="lavender">
+      <span class="swatch swatch-lavender"></span>
+      <span><b>Lavender Light</b><small>Default soft pastel interface</small></span>
+    </button>
+    <button type="button" class="theme-opt" data-theme-pick="midnight">
+      <span class="swatch swatch-midnight"></span>
+      <span><b>Midnight Slate</b><small>Alternative dark workspace</small></span>
+    </button>
+  </div>
+</section>
 <section class="card"><h2>Account</h2>
   <ul class="rows"><li><div><b>{{ user.first_name|default:user.username }}</b><small>{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</small></div></li></ul>
 </section>

@@ -27,57 +27,70 @@
       <button class="btn" id="mute" type="button" aria-pressed="false"><svg class="icon" id="mute-icon"><use href="{% static 'images/icons.svg' %}#i-volume"/></svg><span id="mute-text">Mute voice</span></button>
     </div>
     <div class="stats">
-      <div><b id="s-pending">0</b><small>Pending tasks</small></div>
-      <div><b id="s-today">0</b><small>Due today</small></div>
-      <div><b id="s-done">0</b><small>Completed</small></div>
-      <div><b id="s-meet">0</b><small>Meetings today</small></div>
+      <a href="{% url 'tasks_page' %}" data-spa><b id="s-pending">0</b><small>Pending tasks</small></a>
+      <a href="{% url 'tasks_page' %}" data-spa><b id="s-today">0</b><small>Due today</small></a>
+      <a href="{% url 'tasks_page' %}" data-spa><b id="s-done">0</b><small>Completed</small></a>
+      <a href="{% url 'meetings_page' %}" data-spa><b id="s-meet">0</b><small>Meetings today</small></a>
     </div>
   </section>
 
   <aside class="side">
-    <section class="card"><h2>Language</h2>
-      <fieldset class="langs" id="langs"><legend class="sr">Recognition language</legend>
-        <label><input type="radio" name="lang" value="en-US" checked><span>English (US)</span></label>
-        <label><input type="radio" name="lang" value="en-GB"><span>English (UK)</span></label>
-        <label><input type="radio" name="lang" value="es-ES"><span>Español</span></label>
-        <label><input type="radio" name="lang" value="fr-FR"><span>Français</span></label>
-        <label><input type="radio" name="lang" value="ur-PK"><span>اردو</span></label>
-      </fieldset>
-      <label class="field" for="voice-select">Assistant voice</label><select id="voice-select"></select>
-      <label class="field" for="rate">Speaking speed</label><input id="rate" type="range" min="0.7" max="1.3" step="0.05" value="1">
-    </section>
     <section class="card enhancer-card" aria-labelledby="enh-h">
       <div class="card-head"><h2 id="enh-h">AI Voice Enhancer</h2>
         <label class="switch"><input type="checkbox" id="enh-master" checked><span id="enh-master-label">On</span></label></div>
-      <p class="muted enh-sub" id="enh-status">Mic noise filter, smart cleanup &amp; enhanced voice output.</p>
-      <label class="field" for="voice-preset">Voice tone preset</label>
-      <select id="voice-preset">
-        <option value="balanced">Balanced AI (Natural)</option>
-        <option value="warm">Warm Studio</option>
-        <option value="crisp">Crisp Clarity</option>
-        <option value="calm">Calm Briefing</option>
-      </select>
-      <div class="enh-opts">
-        <label class="check"><input type="checkbox" id="enh-audio" checked><span>Mic noise filter</span></label>
-        <label class="check"><input type="checkbox" id="enh-text" checked><span>Smart cleanup</span></label>
+      <div class="row-2">
+        <div>
+          <label class="field" for="lang-select">Language</label>
+          <select id="lang-select">
+            <option value="en-US">English (US)</option>
+            <option value="en-GB">English (UK)</option>
+            <option value="es-ES">Español</option>
+            <option value="fr-FR">Français</option>
+            <option value="ur-PK">اردو</option>
+          </select>
+        </div>
+        <div>
+          <label class="field" for="voice-preset">Voice tone</label>
+          <select id="voice-preset">
+            <option value="balanced">Balanced AI</option>
+            <option value="warm">Warm Studio</option>
+            <option value="crisp">Crisp Clarity</option>
+            <option value="calm">Calm Briefing</option>
+          </select>
+        </div>
       </div>
-      <div class="enh-foot">
-        <button class="btn small" id="test-voice" type="button"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-spark"/></svg>Preview voice</button>
-        <span class="clarity-chip" id="clarity-chip">DSP ready</span>
-      </div>
+      <details class="more-opts">
+        <summary>Voice &amp; filter controls <span class="clarity-chip" id="clarity-chip">DSP ready</span></summary>
+        <div class="more-body">
+          <p class="muted enh-sub" id="enh-status">Mic noise filter, smart cleanup &amp; enhanced voice output.</p>
+          <label class="field" for="voice-select">Assistant voice</label><select id="voice-select"></select>
+          <label class="field" for="rate">Speaking speed</label><input id="rate" type="range" min="0.7" max="1.3" step="0.05" value="1">
+          <div class="enh-opts">
+            <label class="check"><input type="checkbox" id="enh-audio" checked><span>Mic noise filter</span></label>
+            <label class="check"><input type="checkbox" id="enh-text" checked><span>Smart cleanup</span></label>
+          </div>
+          <button class="btn small" id="test-voice" type="button"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-spark"/></svg>Preview voice</button>
+        </div>
+      </details>
     </section>
+
     <section class="card transcript"><div class="card-head"><h2>Transcript</h2>
       <label class="switch"><input type="checkbox" id="show-tr" checked><span>Show</span></label></div>
       <ol id="transcript" aria-live="polite"></ol></section>
   </aside>
 
-  <section class="card"><h2>Upcoming meetings</h2><ul class="rows" id="l-meet"></ul></section>
-  <section class="card"><h2>Reminders</h2><ul class="rows" id="l-rem"></ul></section>
-  <section class="card"><h2>Recent activity</h2><ul class="rows" id="l-act"></ul></section>
+  <section class="card up-next">
+    <div class="card-head"><h2>Up next</h2><a class="muted link-sm" href="{% url 'meetings_page' %}" data-spa>View schedule</a></div>
+    <div class="split-list">
+      <div><h3 class="sub-h">Meetings</h3><ul class="rows" id="l-meet"></ul></div>
+      <div><h3 class="sub-h">Reminders</h3><ul class="rows" id="l-rem"></ul></div>
+    </div>
+  </section>
+
   <section class="card docs"><div class="card-head"><h2>Document assistant</h2>
     <label class="btn small"><input type="file" id="doc-file" accept=".pdf,.docx,.txt,.md" hidden>
       <svg class="icon"><use href="{% static 'images/icons.svg' %}#i-upload"/></svg>Upload</label></div>
-    <p class="muted" id="doc-msg" aria-live="polite">PDF, DOCX, TXT or MD up to 5 MB. Then say “Summarize my uploaded document.”</p>
+    <p class="muted" id="doc-msg" aria-live="polite">PDF, DOCX, TXT or MD up to 5 MB. Say “Summarize my uploaded document.”</p>
     <ul class="rows" id="l-doc"></ul></section>
 </div>
 </div>
