@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Log in{% endblock %}
+{% block body %}
+<div class="auth"><form class="card auth-form" method="post">{% csrf_token %}
+  <span class="logo big"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-logo"/></svg></span>
+  <h1>Welcome back</h1><p class="muted">Log in to talk to OfficeVoice.</p>
+  {% if form.errors %}<p class="field-error">Incorrect username or password.</p>{% endif %}
+  <label for="id_username">Username</label>
+  <input id="id_username" name="username" type="text" autocomplete="username" required autofocus value="{{ form.username.value|default:'' }}">
+  <label for="id_password">Password</label>
+  <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="btn primary" type="submit">Log in</button>
+  <p class="muted">New here? <a href="{% url 'register' %}">Create an account</a></p>
+</form></div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "app_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<header class="topbar"><div><h1>{{ title }}</h1><p class="muted">{{ hint }} <a href="{% url 'dashboard' %}">Open the voice assistant</a></p></div></header>
+<section class="card">
+  {% if not items %}<p class="empty">Nothing here yet.</p>{% endif %}
+  <ul class="rows">
+  {% for i in items %}
+    <li>
+    {% if section == "tasks" %}
+      <div><b>{{ i.title }}</b><small>{% if i.due_date %}Due {{ i.due_date|date:"D, M j" }}{% else %}No due date{% endif %}</small></div>
+      <span class="badge {{ i.status }}">{{ i.get_status_display }}</span>
+    {% elif section == "notes" %}
+      <div><b>{{ i.title }}</b><small>{{ i.content|truncatechars:160 }}</small></div><span class="muted">{{ i.created_at|date:"M j" }}</span>
+    {% elif section == "reminders" %}
+      <div><b>{{ i.title }}</b><small>{{ i.reminder_datetime|date:"D, M j · g:i A" }}</small></div>
+      <span class="badge {% if i.is_completed %}completed{% else %}pending{% endif %}">{% if i.is_completed %}Done{% else %}Upcoming{% endif %}</span>
+    {% else %}
+      <div><b>{{ i.title }}</b><small>{{ i.meeting_datetime|date:"D, M j · g:i A" }}{% if i.location %} · {{ i.location }}{% endif %}</small></div>
+    {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

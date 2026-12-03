@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load static %}
+{% block body %}
+{% with current=request.resolver_match.url_name %}
+<div class="shell" id="agent-shell"
+     data-on-dashboard="{% if current == 'dashboard' %}true{% else %}false{% endif %}"
+     data-voice-url="{% url 'api-voice' %}" data-summary-url="{% url 'api-summary' %}"
+     data-documents-url="{% url 'api-documents' %}" data-due-url="{% url 'api-reminders-due' %}"
+     data-login-url="{% url 'login' %}" data-icons="{% static 'images/icons.svg' %}">
+  <aside class="sidebar">
+    <a class="brand" href="{% url 'dashboard' %}" data-spa><span class="logo"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-logo"/></svg></span><span><b>OfficeVoice</b><small>AI voice assistant</small></span></a>
+    <nav>
+      <a class="nav {% if current == 'dashboard' %}on{% endif %}" href="{% url 'dashboard' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-dashboard"/></svg>Dashboard</a>
+      <a class="nav {% if current == 'tasks_page' %}on{% endif %}" href="{% url 'tasks_page' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-tasks"/></svg>Tasks</a>
+      <a class="nav {% if current == 'notes_page' %}on{% endif %}" href="{% url 'notes_page' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-notes"/></svg>Notes</a>
+      <a class="nav {% if current == 'reminders_page' %}on{% endif %}" href="{% url 'reminders_page' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-reminders"/></svg>Reminders</a>
+      <a class="nav {% if current == 'meetings_page' %}on{% endif %}" href="{% url 'meetings_page' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-meetings"/></svg>Meetings</a>
+      <a class="nav {% if current == 'settings_page' %}on{% endif %}" href="{% url 'settings_page' %}" data-spa><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-settings"/></svg>Settings</a>
+    </nav>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+      <button class="nav logout" type="submit"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-logout"/></svg>Logout</button>
+    </form>
+  </aside>
+  <div class="workspace">
+    <section class="agent-bar card" id="agent-bar" aria-label="AI Voice Agent">
+      <button id="mini-orb" class="mini-orb" type="button" data-state="idle" aria-pressed="false" aria-label="Start listening">
+        <svg class="icon"><use href="{% static 'images/icons.svg' %}#i-mic"/></svg>
+      </button>
+      <div class="agent-copy">
+        <div class="agent-top">
+          <span class="pill" id="mini-pill" data-state="idle"><i></i><span id="mini-status">Idle</span></span>
+          <span class="pill enh-pill" id="mini-enh" data-on="true"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-spark"/></svg><span id="mini-enh-text">AI Enhancer</span></span>
+        </div>
+        <p class="agent-live" id="mini-live" aria-live="polite">Tap the mic and ask me to open any page or manage tasks, notes, reminders, or meetings.</p>
+      </div>
+      <div class="agent-actions">
+        <button class="btn primary small" id="mini-start" type="button"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-mic"/></svg>Listen</button>
+        <button class="btn small" id="mini-stop" type="button" disabled><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-stop"/></svg>Stop</button>
+        <button class="btn small" id="mini-mute" type="button" aria-pressed="false"><svg class="icon" id="mini-mute-icon"><use href="{% static 'images/icons.svg' %}#i-volume"/></svg><span id="mini-mute-text">Mute</span></button>
+      </div>
+    </section>
+    <main class="main" id="page-main">{% block main %}{% endblock %}</main>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/speech.js' %}"></script>
+<script src="{% static 'js/voice.js' %}"></script>
+<script src="{% static 'js/assistant.js' %}"></script>
+{% endblock %}

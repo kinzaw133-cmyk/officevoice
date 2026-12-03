@@ -1,0 +1,14 @@
+{% extends "app_base.html" %}
+{% block title %}Settings{% endblock %}
+{% block main %}
+<header class="topbar"><div><h1>Settings</h1><p class="muted">Voice and language options are on the <a href="{% url 'dashboard' %}">dashboard</a>.</p></div></header>
+<section class="card"><h2>Account</h2>
+  <ul class="rows"><li><div><b>{{ user.first_name|default:user.username }}</b><small>{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</small></div></li></ul>
+</section>
+<section class="card"><h2>Voice command history</h2>
+  {% if not history %}<p class="empty">No commands yet.</p>{% endif %}
+  <ul class="rows">{% for c in history %}
+    <li><div><b>“{{ c.recognized_command }}”</b><small>{{ c.assistant_response|truncatechars:140 }}</small></div><span class="muted">{{ c.created_at|date:"M j, g:i A" }}</span></li>
+  {% endfor %}</ul>
+</section>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "app_base.html" %}
+{% load static %}
+{% block title %}Dashboard{% endblock %}
+{% block main %}
+<div id="app" data-voice-url="{% url 'api-voice' %}" data-summary-url="{% url 'api-summary' %}"
+     data-documents-url="{% url 'api-documents' %}" data-due-url="{% url 'api-reminders-due' %}"
+     data-login-url="{% url 'login' %}" data-icons="{% static 'images/icons.svg' %}">
+<header class="topbar">
+  <div><p class="muted" id="clock-date"></p><h1>Hello, {{ user.first_name|default:user.username }}</h1>
+  <p class="grad">How can I help you today?</p></div>
+  <div class="topbar-right"><span class="clock" id="clock-time"></span><span class="avatar">{{ user.username|slice:":1"|upper }}</span></div>
+</header>
+
+<div class="grid">
+  <section class="card voice" aria-labelledby="voice-h">
+    <div class="card-head"><h2 id="voice-h">Live voice</h2><div class="head-pills"><span class="pill enh-pill" id="enhancer-badge" data-on="true"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-spark"/></svg><span id="enhancer-badge-text">AI Enhancer On</span></span><span class="pill" id="pill" data-state="idle"><i></i><span id="status">Idle</span></span></div></div>
+    <div class="stage" id="stage" data-state="idle">
+      <canvas id="wave" aria-hidden="true"></canvas>
+      <button id="orb" class="orb" type="button" aria-pressed="false" aria-label="Start listening">
+        <svg class="icon"><use href="{% static 'images/icons.svg' %}#i-mic"/></svg></button>
+    </div>
+    <p class="live" id="interim" aria-live="polite"></p>
+    <p class="hint" id="hint"></p>
+    <div class="controls">
+      <button class="btn primary" id="start" type="button"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-mic"/></svg>Start listening</button>
+      <button class="btn" id="stop" type="button" disabled><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-stop"/></svg>Stop</button>
+      <button class="btn" id="mute" type="button" aria-pressed="false"><svg class="icon" id="mute-icon"><use href="{% static 'images/icons.svg' %}#i-volume"/></svg><span id="mute-text">Mute voice</span></button>
+    </div>
+    <div class="stats">
+      <div><b id="s-pending">0</b><small>Pending tasks</small></div>
+      <div><b id="s-today">0</b><small>Due today</small></div>
+      <div><b id="s-done">0</b><small>Completed</small></div>
+      <div><b id="s-meet">0</b><small>Meetings today</small></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="card"><h2>Language</h2>
+      <fieldset class="langs" id="langs"><legend class="sr">Recognition language</legend>
+        <label><input type="radio" name="lang" value="en-US" checked><span>English (US)</span></label>
+        <label><input type="radio" name="lang" value="en-GB"><span>English (UK)</span></label>
+        <label><input type="radio" name="lang" value="es-ES"><span>Español</span></label>
+        <label><input type="radio" name="lang" value="fr-FR"><span>Français</span></label>
+        <label><input type="radio" name="lang" value="ur-PK"><span>اردو</span></label>
+      </fieldset>
+      <label class="field" for="voice-select">Assistant voice</label><select id="voice-select"></select>
+      <label class="field" for="rate">Speaking speed</label><input id="rate" type="range" min="0.7" max="1.3" step="0.05" value="1">
+    </section>
+    <section class="card enhancer-card" aria-labelledby="enh-h">
+      <div class="card-head"><h2 id="enh-h">AI Voice Enhancer</h2>
+        <label class="switch"><input type="checkbox" id="enh-master" checked><span id="enh-master-label">On</span></label></div>
+      <p class="muted enh-sub" id="enh-status">Mic noise filter, smart cleanup &amp; enhanced voice output.</p>
+      <label class="field" for="voice-preset">Voice tone preset</label>
+      <select id="voice-preset">
+        <option value="balanced">Balanced AI (Natural)</option>
+        <option value="warm">Warm Studio</option>
+        <option value="crisp">Crisp Clarity</option>
+        <option value="calm">Calm Briefing</option>
+      </select>
+      <div class="enh-opts">
+        <label class="check"><input type="checkbox" id="enh-audio" checked><span>Mic noise filter</span></label>
+        <label class="check"><input type="checkbox" id="enh-text" checked><span>Smart cleanup</span></label>
+      </div>
+      <div class="enh-foot">
+        <button class="btn small" id="test-voice" type="button"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-spark"/></svg>Preview voice</button>
+        <span class="clarity-chip" id="clarity-chip">DSP ready</span>
+      </div>
+    </section>
+    <section class="card transcript"><div class="card-head"><h2>Transcript</h2>
+      <label class="switch"><input type="checkbox" id="show-tr" checked><span>Show</span></label></div>
+      <ol id="transcript" aria-live="polite"></ol></section>
+  </aside>
+
+  <section class="card"><h2>Upcoming meetings</h2><ul class="rows" id="l-meet"></ul></section>
+  <section class="card"><h2>Reminders</h2><ul class="rows" id="l-rem"></ul></section>
+  <section class="card"><h2>Recent activity</h2><ul class="rows" id="l-act"></ul></section>
+  <section class="card docs"><div class="card-head"><h2>Document assistant</h2>
+    <label class="btn small"><input type="file" id="doc-file" accept=".pdf,.docx,.txt,.md" hidden>
+      <svg class="icon"><use href="{% static 'images/icons.svg' %}#i-upload"/></svg>Upload</label></div>
+    <p class="muted" id="doc-msg" aria-live="polite">PDF, DOCX, TXT or MD up to 5 MB. Then say “Summarize my uploaded document.”</p>
+    <ul class="rows" id="l-doc"></ul></section>
+</div>
+</div>
+{{ summary|json_script:"summary-data" }}
+{% endblock %}

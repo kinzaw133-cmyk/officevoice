@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Create account{% endblock %}
+{% block body %}
+<div class="auth"><form class="card auth-form" method="post">{% csrf_token %}
+  <span class="logo big"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-logo"/></svg></span>
+  <h1>Create your account</h1><p class="muted">Your tasks, notes and meetings stay private to you.</p>
+  {% for field in form %}
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% for e in field.errors %}<p class="field-error">{{ e }}</p>{% endfor %}
+  {% endfor %}
+  <button class="btn primary" type="submit">Sign up</button>
+  <p class="muted">Already registered? <a href="{% url 'login' %}">Log in</a></p>
+</form></div>
+{% endblock %}
