@@ -1,8 +1,4 @@
-"""AI Voice Enhancer: cleans noisy speech-to-text transcripts before intent detection.
-
-Works both with a configured AI model (refining ASR mishearings and selecting among
-speech alternatives) and offline using deterministic speech cleanup rules.
-"""
+"""AI Voice Enhancer: cleans noisy transcripts, handles bilingual English/Urdu input, and strips wake words."""
 import logging
 import re
 
@@ -18,7 +14,8 @@ _LEAD_FILLER = re.compile(
 _POLITE_LEAD = re.compile(
     r"^(?:could you|can you|would you|will you|please)\s+(?:please\s+)?"
     r"(?=(?:create|add|make|new|update|change|rename|reschedule|delete|remove|mark|complete|finish|"
-    r"remind|schedule|book|set|save|take|write|find|search|show|read|list|give|summarize|explain|tell)\b)",
+    r"remind|schedule|book|set|save|take|write|find|search|show|read|list|give|summarize|explain|"
+    r"tell|draft|plan|run|undo|remember|forget|open|go)\b)",
     re.I,
 )
 _MID_FILLER = re.compile(r"\b(?:um+|uh+|erm+|er+|ah+|hmm+|you know)\b[, ]*", re.I)
@@ -40,7 +37,7 @@ _ASR_FIXES = (
 )
 
 _COMMAND_HINT = re.compile(
-    r"\b(?:task|tasks|note|notes|reminder|reminders|meeting|meetings|briefing|summarize|document|schedule|remind)\b",
+    r"\b(?:task|tasks|note|notes|reminder|reminders|meeting|meetings|briefing|summarize|document|schedule|remind|draft|email|workflow|plan)\b",
     re.I,
 )
 
@@ -53,23 +50,38 @@ _URDU_TOKENS = {
     "ال": "all", "آل": "all", "سارے": "all", "ساری": "all", "تمام": "all", "سب": "all",
     "دا": "the", "دی": "the", "آف": "of", "مائی": "my", "میرا": "my", "میرے": "my", "میری": "my",
     "نوٹ": "note", "نوٹس": "notes",
-    "ریمائنڈر": "reminder", "ریمائنڈرز": "reminders", "یاد": "remind",
+    "ریمائنڈر": "reminder", "ریمائنڈرز": "reminders", "یاد": "remind", "دلاؤ": "", "دلائیں": "",
     "میٹنگ": "meeting", "میٹنگز": "meetings",
-    "بریفنگ": "briefing", "ڈیلی": "daily",
+    "بریفنگ": "briefing", "ڈیلی": "daily", "پلان": "plan",
     "سمری": "summary", "سمرائز": "summarize", "ڈاکومنٹ": "document",
-    "آج": "today", "کل": "tomorrow",
+    "آج": "today", "کل": "tomorrow", "ابھی": "now",
     "دکھاؤ": "show", "دکھائیں": "show", "بتاؤ": "tell", "بتائیں": "tell",
     "پڑھو": "read", "پڑھیں": "read", "بناؤ": "create", "بنائیں": "create", "لکھو": "write",
     "شیڈول": "schedule", "ڈیلیٹ": "delete", "حذف": "delete",
+    "ای": "e", "میل": "mail", "ایمیل": "email", "ڈرافٹ": "draft",
     "اوپن": "open", "گو": "go", "ٹو": "to", "کھولو": "open", "کھولیں": "open",
     "سیٹنگز": "settings", "ڈیش": "dashboard", "بورڈ": "board", "ہوم": "home", "پیج": "page",
+    "انڈو": "undo", "واپس": "undo", "رکو": "stop",
     "کرو": "", "کریں": "", "کر": "", "دو": "", "دیں": "", "کی": "", "کے": "", "کو": "", "اور": "and",
 }
 
-ENHANCE_PROMPT = """You are the AI Voice Enhancer for OfficeVoice, a voice-controlled office assistant.
+_ROMAN_URDU_MAP = {
+    "mera": "my", "meri": "my", "mere": "my", "mujhe": "me", "aaj": "today", "kal": "tomorrow",
+    "saare": "all", "saari": "all", "sab": "all", "tamam": "all", "kaam": "tasks",
+    "mukammal": "complete", "banao": "create", "likho": "write", "dikhao": "show",
+    "batao": "tell", "parho": "read", "yaad": "remind", "dilao": "me", "karo": "",
+    "karen": "", "ki": "", "ke": "", "ko": "", "aur": "and", "naya": "new", "nayi": "new",
+    "ruko": "stop", "kholo": "open", "jao": "go",
+}
+_ROMAN_URDU_STRONG = {
+    "mera", "meri", "mere", "mujhe", "aaj", "kal", "saare", "saari", "tamam",
+    "kaam", "mukammal", "banao", "likho", "dikhao", "batao", "parho", "yaad", "dilao", "ruko", "kholo",
+}
+
+ENHANCE_PROMPT = """You are the AI Voice Enhancer for OfficeVoice, a bilingual English/Urdu office assistant.
 Clean up raw speech-to-text transcripts in {language}: remove filler words and stutters, fix speech-recognition
-mishearings or homophones (e.g. office terms like task, note, reminder, meeting, schedule, briefing, summarize),
-and pick the cleanest phrasing across any speech alternatives while preserving the speaker's exact intent and names.
+mishearings or homophones (e.g. office terms like task, note, reminder, meeting, schedule, briefing, summarize, email, workflow),
+and pick the cleanest phrasing across any speech alternatives while preserving the speaker's exact intent, language, and names.
 Do not invent details or answer the command. Reply with ONE JSON object only:
 {{"enhanced": "<cleaned command>", "reason": "<short 2-5 word note or empty string>"}}"""
 
@@ -82,27 +94,73 @@ def _cap_sentence(text):
     return text[:1].upper() + text[1:] if text else text
 
 
-def _normalize_urdu_command(text):
-    """Map Urdu-script or phonetically transliterated office commands to English for rule parsing."""
-    if not _URDU_SCRIPT.search(text):
-        return text, False
+def detect_spoken_language(text, fallback="en-US", auto_language=True):
+    """Detect whether text is Urdu (script or Roman Urdu) or English."""
+    if not auto_language:
+        return fallback
+    raw = _norm(text)
+    if not raw:
+        return fallback
+    if _URDU_SCRIPT.search(raw):
+        return "ur-PK"
+    words = [w.lower().strip(".,!?") for w in raw.split()]
+    hits = sum(1 for w in words if w in _ROMAN_URDU_STRONG)
+    if hits >= 2 or (hits == 1 and any(w in {"kaam", "mukammal", "dikhao", "banao", "batao", "ruko"} for w in words)):
+        return "ur-PK"
+    if fallback.startswith("ur") and any(w in {"create", "show", "complete", "schedule", "remind", "draft", "plan", "open"} for w in words):
+        return "en-US"
+    return "en-US" if fallback == "ur-PK" and re.search(r"[a-zA-Z]{3,}", raw) else fallback
+
+
+def strip_wake_word(text, wake_word):
+    """Strip a custom wake word prefix if present; returns (remaining_text, matched)."""
+    clean = _norm(text)
+    wake = _norm(wake_word).lower()
+    if not clean or not wake:
+        return clean, False
+    pat = re.compile(rf"^(?:{re.escape(wake)})[\s,:;.-]*(.*)$", re.I)
+    m = pat.match(clean)
+    if not m:
+        return clean, False
+    return _norm(m.group(1)), True
+
+
+def _normalize_bilingual_command(text):
+    """Map Urdu-script or Roman-Urdu office commands into clean English for deterministic rules."""
     tokens = text.split()
-    mapped = []
-    hits = 0
-    for tok in tokens:
-        clean = tok.strip("،.؟!,:;")
-        if clean in _URDU_TOKENS:
-            hits += 1
-            rep = _URDU_TOKENS[clean]
-            if rep:
-                mapped.append(rep)
-        elif not _URDU_SCRIPT.search(clean):
-            mapped.append(tok)
-        else:
-            mapped.append(clean)
-    if hits >= 2 and mapped:
-        joined = " ".join(mapped)
-        return re.sub(r"\bdashboard\s+board\b", "dashboard", joined, flags=re.I), True
+    if _URDU_SCRIPT.search(text):
+        mapped, hits = [], 0
+        for tok in tokens:
+            clean = tok.strip("،.؟!,:;")
+            if clean in _URDU_TOKENS:
+                hits += 1
+                rep = _URDU_TOKENS[clean]
+                if rep:
+                    mapped.append(rep)
+            elif not _URDU_SCRIPT.search(clean):
+                mapped.append(tok)
+            else:
+                mapped.append(clean)
+        if hits >= 2 and mapped:
+            joined = re.sub(r"\bdashboard\s+board\b", "dashboard", " ".join(mapped), flags=re.I)
+            joined = re.sub(r"\be\s+mail\b", "email", joined, flags=re.I)
+            return joined, True
+        return text, False
+
+    low_words = [t.lower().strip(".,!?;:") for t in tokens]
+    roman_hits = sum(1 for w in low_words if w in _ROMAN_URDU_STRONG)
+    if roman_hits >= 2 or (roman_hits == 1 and any(w in {"kaam", "mukammal", "dikhao", "banao", "batao", "ruko"} for w in low_words)):
+        out = []
+        for tok in tokens:
+            w = tok.lower().strip(".,!?;:")
+            if w in _ROMAN_URDU_MAP:
+                rep = _ROMAN_URDU_MAP[w]
+                if rep:
+                    out.append(rep)
+            else:
+                out.append(tok)
+        if out:
+            return " ".join(out), True
     return text, False
 
 
@@ -114,10 +172,10 @@ def clean_transcript_rules(text):
     notes = []
 
     if not ai_service.is_configured():
-        urdu_mapped, urdu_changed = _normalize_urdu_command(cur)
-        if urdu_changed:
-            cur = _norm(urdu_mapped)
-            notes.append("Normalized Urdu voice command")
+        bi_mapped, bi_changed = _normalize_bilingual_command(cur)
+        if bi_changed:
+            cur = _norm(bi_mapped)
+            notes.append("Normalized bilingual voice command")
 
     after_lead = _LEAD_FILLER.sub("", cur).strip()
     if after_lead and after_lead != cur:
@@ -162,13 +220,10 @@ def _pick_best_candidate(primary, alternatives):
         return best_raw, best_clean, best_notes
 
     def score(raw, cleaned):
-        s = 0
-        if _COMMAND_HINT.search(cleaned):
-            s += 20
+        s = 20 if _COMMAND_HINT.search(cleaned) else 0
         if raw != cleaned:
             s += 2
-        s += min(len(cleaned), 80) * 0.01
-        return s
+        return s + min(len(cleaned), 80) * 0.01
 
     best_score = score(best_raw, best_clean)
     for cand in candidates[1:]:

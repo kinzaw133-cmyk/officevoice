@@ -1,18 +1,27 @@
 import logging
 
 from django.conf import settings
+from django.utils import timezone
 from rest_framework import generics, status
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from ai_engine.command_processor import process_command
+from ai_engine import planner
+from ai_engine.command_processor import _execute_workflow, process_command, undo_command
 from ai_engine.voice_enhancer import enhance_transcript
 
 from .documents import validate_and_extract
-from .models import Document, VoiceCommand
-from .serializers import DocumentSerializer, VoiceRequestSerializer
+from .models import AssistantPreference, Document, EmailDraft, UserMemory, VoiceCommand, VoiceWorkflow
+from .serializers import (
+    AssistantPreferenceSerializer,
+    DocumentSerializer,
+    EmailDraftSerializer,
+    UserMemorySerializer,
+    VoiceRequestSerializer,
+    VoiceWorkflowSerializer,
+)
 from .services import build_summary
 
 log = logging.getLogger(__name__)
@@ -40,14 +49,25 @@ class VoiceCommandView(APIView):
             )
         except Exception:  # never leak internals into speech
             log.exception("Voice command failed")
-            result = {"success": False, "intent": "ERROR", "speak": True, "refresh": False,
-                      "needs_confirmation": False, "awaiting_reply": False,
-                      "original_command": text, "enhanced_command": text,
-                      "enhancement_applied": False, "enhancement_notes": [], "enhancer_mode": "off",
-                      "response": "Sorry, something went wrong while handling that command."}
+            result = {
+                "success": False, "intent": "ERROR", "speak": True, "refresh": False,
+                "needs_confirmation": False, "awaiting_reply": False, "navigate_to": None,
+                "original_command": text, "enhanced_command": text,
+                "enhancement_applied": False, "enhancement_notes": [], "enhancer_mode": "off",
+                "detected_language": lang, "response_language": lang,
+                "response": "Sorry, something went wrong while handling that command.",
+            }
+        undo_data = result.pop("_undo", None) or {}
         stored_command = result.get("enhanced_command") or text
-        VoiceCommand.objects.create(user=request.user, recognized_command=stored_command[:500],
-                                    detected_intent=result["intent"], assistant_response=result["response"])
+        VoiceCommand.objects.create(
+            user=request.user,
+            recognized_command=stored_command[:500],
+            original_command=(result.get("original_command") or "")[:500],
+            detected_intent=result["intent"],
+            language=result.get("detected_language") or lang,
+            assistant_response=result["response"],
+            action_undo=undo_data,
+        )
         return Response(result)
 
 
@@ -91,3 +111,92 @@ class DocumentListCreateView(generics.ListCreateAPIView):
         doc.file = upload
         doc.save()
         return Response(DocumentSerializer(doc).data, status=status.HTTP_201_CREATED)
+
+
+class MemoryListCreateView(generics.ListCreateAPIView):
+    serializer_class = UserMemorySerializer
+
+    def get_queryset(self):
+        return UserMemory.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class MemoryDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = UserMemorySerializer
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return UserMemory.objects.filter(user=self.request.user)
+
+
+class EmailDraftListCreateView(generics.ListCreateAPIView):
+    serializer_class = EmailDraftSerializer
+
+    def get_queryset(self):
+        return EmailDraft.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class EmailDraftDetailView(generics.RetrieveDestroyAPIView):
+    serializer_class = EmailDraftSerializer
+
+    def get_queryset(self):
+        return EmailDraft.objects.filter(user=self.request.user)
+
+
+class WorkflowListCreateView(generics.ListCreateAPIView):
+    serializer_class = VoiceWorkflowSerializer
+
+    def get_queryset(self):
+        return VoiceWorkflow.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class WorkflowDetailView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = VoiceWorkflowSerializer
+    http_method_names = ["get", "patch", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return VoiceWorkflow.objects.filter(user=self.request.user)
+
+
+class WorkflowRunView(APIView):
+    def post(self, request, pk):
+        wf = VoiceWorkflow.objects.filter(user=request.user, pk=pk).first()
+        if not wf:
+            return Response({"detail": "Workflow not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(_execute_workflow(request.user, wf, request.session, timezone.localtime(), "en-US"))
+
+
+class PreferenceView(APIView):
+    def get(self, request):
+        pref, _ = AssistantPreference.objects.get_or_create(user=request.user)
+        return Response(AssistantPreferenceSerializer(pref).data)
+
+    def patch(self, request):
+        pref, _ = AssistantPreference.objects.get_or_create(user=request.user)
+        ser = AssistantPreferenceSerializer(pref, data=request.data, partial=True)
+        ser.is_valid(raise_exception=True)
+        ser.save()
+        return Response(ser.data)
+
+
+class InsightsView(APIView):
+    def get(self, request):
+        now = timezone.localtime()
+        return Response({
+            "planner": planner.build_daily_plan(request.user, now),
+            "suggestions": planner.build_proactive_suggestions(request.user, now),
+            "productivity": planner.build_productivity_report(request.user, now),
+        })
+
+
+class UndoCommandView(APIView):
+    def post(self, request):
+        return Response(undo_command(request.user, {}, timezone.localtime(), request.session))

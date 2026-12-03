@@ -6,7 +6,7 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from apps.assistant.models import Document, VoiceCommand
+from apps.assistant.models import Document, EmailDraft, UserMemory, VoiceCommand, VoiceWorkflow
 from apps.meetings.models import Meeting
 from apps.notes.models import Note
 from apps.reminders.models import Reminder
@@ -46,6 +46,9 @@ def seed_user_demo(user, reset=False):
         Reminder.objects.filter(user=user).delete()
         Meeting.objects.filter(user=user).delete()
         VoiceCommand.objects.filter(user=user).delete()
+        UserMemory.objects.filter(user=user).delete()
+        EmailDraft.objects.filter(user=user).delete()
+        VoiceWorkflow.objects.filter(user=user).delete()
         for doc in Document.objects.filter(user=user):
             if doc.file:
                 doc.file.delete(save=False)
@@ -54,7 +57,10 @@ def seed_user_demo(user, reset=False):
     now = timezone.localtime()
     today = now.date()
     tz = now.tzinfo
-    created = {"tasks": 0, "notes": 0, "reminders": 0, "meetings": 0, "commands": 0, "documents": 0}
+    created = {
+        "tasks": 0, "notes": 0, "reminders": 0, "meetings": 0, "commands": 0,
+        "documents": 0, "memories": 0, "drafts": 0, "workflows": 0,
+    }
 
     if not Task.objects.filter(user=user).exists():
         tasks = [
@@ -64,6 +70,7 @@ def seed_user_demo(user, reset=False):
                 description="Review department allocations and prepare summary slides for leadership.",
                 due_date=today,
                 status=Task.Status.PENDING,
+                priority=Task.Priority.HIGH,
             ),
             Task(
                 user=user,
@@ -71,6 +78,7 @@ def seed_user_demo(user, reset=False):
                 description="Update rollout milestones and SLA expectations for Northstar.",
                 due_date=today,
                 status=Task.Status.IN_PROGRESS,
+                priority=Task.Priority.HIGH,
             ),
             Task(
                 user=user,
@@ -113,6 +121,9 @@ def seed_user_demo(user, reset=False):
                 description="API freeze review and QA readiness check.",
                 meeting_datetime=_today_slot(now, 1, 10, 0),
                 location="Conference Room A",
+                notes="Reviewed Q4 API freeze schedule. Engineering needs to finalize auth endpoints by Thursday and share test coverage metrics with QA.",
+                summary="Reviewed the Q4 API freeze schedule and aligned on Thursday endpoint completion with QA handoff.",
+                action_items=["Finalize auth endpoints by Thursday", "Share test coverage metrics with QA"],
             ),
             Meeting(
                 user=user,
@@ -245,6 +256,51 @@ def seed_user_demo(user, reset=False):
         doc.file.save(f"{SAMPLE_DOC_TITLE}.txt", ContentFile(SAMPLE_DOC_TEXT.encode("utf-8")), save=False)
         doc.save()
         created["documents"] = 1
+
+    if not UserMemory.objects.filter(user=user).exists():
+        memories = [
+            UserMemory(
+                user=user,
+                key="meeting_preference",
+                value="Prefer scheduling important team meetings before 3 PM.",
+                category=UserMemory.Category.PREFERENCE,
+                approved=True,
+            ),
+            UserMemory(
+                user=user,
+                key="daily_routine",
+                value="Start mornings with a daily briefing and high-priority task review.",
+                category=UserMemory.Category.ROUTINE,
+                approved=True,
+            ),
+        ]
+        UserMemory.objects.bulk_create(memories)
+        created["memories"] = len(memories)
+
+    if not EmailDraft.objects.filter(user=user).exists():
+        EmailDraft.objects.create(
+            user=user,
+            recipient="Sara",
+            subject="Q4 Planning & Onboarding Milestones",
+            body=(
+                "Hi Sara,\n\n"
+                "Sharing a quick update ahead of our Q4 review: the Northstar onboarding deck is in progress "
+                "and engineering API endpoints are on track for Thursday.\n\n"
+                "Best regards,\n"
+                f"{user.first_name or user.username}"
+            ),
+            tone="professional",
+        )
+        created["drafts"] = 1
+
+    if not VoiceWorkflow.objects.filter(user=user).exists():
+        VoiceWorkflow.objects.create(
+            user=user,
+            name="Morning Routine",
+            trigger_phrase="morning routine",
+            steps=["Give me my daily briefing", "Prioritize my tasks"],
+        )
+        created["workflows"] = 1
 
     return created
 

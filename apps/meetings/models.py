@@ -8,6 +8,9 @@ class Meeting(models.Model):
     description = models.TextField(blank=True)
     meeting_datetime = models.DateTimeField()
     location = models.CharField(max_length=200, blank=True)
+    notes = models.TextField(blank=True)
+    summary = models.TextField(blank=True)
+    action_items = models.JSONField(default=list, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

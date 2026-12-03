@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Document
+from .models import AssistantPreference, Document, EmailDraft, UserMemory, VoiceWorkflow
 
 
 class VoiceRequestSerializer(serializers.Serializer):
@@ -25,3 +25,31 @@ class DocumentSerializer(serializers.ModelSerializer):
 
     def get_summarized(self, obj):
         return bool(obj.summary)
+
+
+class UserMemorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UserMemory
+        fields = ["id", "key", "value", "category", "approved", "created_at", "updated_at"]
+        read_only_fields = ["id", "created_at", "updated_at"]
+
+
+class EmailDraftSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = EmailDraft
+        fields = ["id", "recipient", "subject", "body", "tone", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+
+class VoiceWorkflowSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = VoiceWorkflow
+        fields = ["id", "name", "trigger_phrase", "steps", "is_active", "run_count", "last_run_at", "created_at"]
+        read_only_fields = ["id", "run_count", "last_run_at", "created_at"]
+
+
+class AssistantPreferenceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AssistantPreference
+        fields = ["wake_word", "wake_enabled", "auto_language", "preferred_language", "updated_at"]
+        read_only_fields = ["updated_at"]

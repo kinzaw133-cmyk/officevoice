@@ -1,7 +1,7 @@
 {% extends "app_base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block main %}
-<header class="topbar"><div><h1>{{ title }}</h1><p class="muted">{{ hint }} <a href="{% url 'dashboard' %}">Open the voice assistant</a></p></div></header>
+<header class="topbar"><div><h1>{{ title }}</h1><p class="muted">{{ hint }} Say “Open dashboard” to return.</p></div></header>
 <section class="card">
   {% if not items %}<p class="empty">Nothing here yet.</p>{% endif %}
   <ul class="rows">
@@ -9,17 +9,44 @@
     <li>
     {% if section == "tasks" %}
       <div><b>{{ i.title }}</b><small>{% if i.due_date %}Due {{ i.due_date|date:"D, M j" }}{% else %}No due date{% endif %}</small></div>
-      <span class="badge {{ i.status }}">{{ i.get_status_display }}</span>
+      <div class="badge-group">
+        <span class="badge prio-{{ i.priority }}">{{ i.get_priority_display }}</span>
+        <span class="badge {{ i.status }}">{{ i.get_status_display }}</span>
+      </div>
     {% elif section == "notes" %}
       <div><b>{{ i.title }}</b><small>{{ i.content|truncatechars:160 }}</small></div><span class="muted">{{ i.created_at|date:"M j" }}</span>
     {% elif section == "reminders" %}
       <div><b>{{ i.title }}</b><small>{{ i.reminder_datetime|date:"D, M j · g:i A" }}</small></div>
       <span class="badge {% if i.is_completed %}completed{% else %}pending{% endif %}">{% if i.is_completed %}Done{% else %}Upcoming{% endif %}</span>
     {% else %}
-      <div><b>{{ i.title }}</b><small>{{ i.meeting_datetime|date:"D, M j · g:i A" }}{% if i.location %} · {{ i.location }}{% endif %}</small></div>
+      <div class="meet-item">
+        <b>{{ i.title }}</b>
+        <small>{{ i.meeting_datetime|date:"D, M j · g:i A" }}{% if i.location %} · {{ i.location }}{% endif %}</small>
+        {% if i.summary %}<p class="meet-sum">{{ i.summary }}</p>{% endif %}
+        {% if i.action_items %}<p class="meet-act">Action items: {{ i.action_items|join:" · " }}</p>{% endif %}
+      </div>
     {% endif %}
     </li>
   {% endfor %}
   </ul>
 </section>
+
+{% if section == "notes" %}
+<section class="card">
+  <div class="card-head"><h2>Email drafts</h2><span class="muted">Say “Draft an email to Sara about Q4 budget” or “Copy email draft”</span></div>
+  {% if not drafts %}<p class="empty">No email drafts yet.</p>{% endif %}
+  <ul class="rows">
+  {% for d in drafts %}
+    <li>
+      <div>
+        <b>{{ d.subject }}</b>
+        <small>To: {{ d.recipient|default:"Team" }} · {{ d.tone }}</small>
+        <p class="draft-body">{{ d.body|linebreaksbr }}</p>
+      </div>
+      <span class="badge">Voice Copy</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endblock %}

@@ -5,6 +5,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase
@@ -18,12 +19,13 @@ from apps.notes.models import Note
 from apps.reminders.models import Reminder
 from apps.tasks.models import Task
 
-from .models import Document, VoiceCommand
+from .models import AssistantPreference, Document, EmailDraft, UserMemory, VoiceCommand, VoiceWorkflow
 
 
 @mock.patch("ai_engine.intent_detector.ai_service.is_configured", return_value=False)
 class OfficeVoiceTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.alice = User.objects.create_user("alice", password="pw-12345-x", first_name="Alice")
         self.bob = User.objects.create_user("bob", password="pw-12345-x")
         self.c = APIClient()
@@ -246,3 +248,152 @@ class OfficeVoiceTests(TestCase):
         self.assertContains(tasks_pg, 'data-on-dashboard="false"')
         self.assertContains(tasks_pg, 'id="agent-bar"')
         self.assertContains(tasks_pg, 'id="mini-orb"')
+
+    def test_context_memory_undo_and_correction(self, _):
+        self.say("Create a task to buy soda tomorrow")
+        self.assertTrue(Task.objects.filter(user=self.alice, title="Buy soda").exists())
+
+        # Context follow-up: mark it high priority then complete it
+        self.say("Make it high priority")
+        self.assertEqual(Task.objects.get(user=self.alice, title="Buy soda").priority, Task.Priority.HIGH)
+
+        # Undo last update
+        undo_res = self.say("Undo that")
+        self.assertTrue(undo_res["success"])
+        self.assertEqual(Task.objects.get(user=self.alice, title="Buy soda").priority, Task.Priority.MEDIUM)
+
+        # Voice command correction
+        self.say("Create a task to buy coffee")
+        corr = self.say("No, I meant create a task to buy green tea")
+        self.assertTrue(corr["success"])
+        self.assertFalse(Task.objects.filter(user=self.alice, title="Buy coffee").exists())
+        self.assertTrue(Task.objects.filter(user=self.alice, title="Buy green tea").exists())
+
+        # Personal AI memory with approval
+        ask_mem = self.say("Remember that I prefer morning meetings")
+        self.assertTrue(ask_mem["needs_confirmation"])
+        conf_mem = self.say("yes")
+        self.assertTrue(conf_mem["success"])
+        self.assertTrue(UserMemory.objects.filter(user=self.alice, approved=True).exists())
+        self.assertIn("morning meetings", self.say("What do you remember about me")["response"].lower())
+
+    def test_multicommand_bilingual_and_wake_word(self, _):
+        # Title containing "and" stays a single task
+        self.say("Create a task to buy paper and toner tomorrow")
+        self.assertEqual(Task.objects.filter(user=self.alice).count(), 1)
+
+        # Compound voice instruction runs multiple commands
+        multi = self.say("Create a task to review slides tomorrow and remind me tomorrow at 10 AM to call Sara")
+        self.assertTrue(multi["success"])
+        self.assertEqual(Task.objects.filter(user=self.alice).count(), 2)
+        self.assertEqual(Reminder.objects.filter(user=self.alice).count(), 1)
+
+        # Roman Urdu auto-detected + bilingual command execution
+        ru = self.say("saare pending tasks mukammal karo")
+        self.assertTrue(ru["success"])
+        self.assertEqual(ru["detected_language"], "ur-PK")
+        self.assertEqual(Task.objects.filter(user=self.alice, status=Task.Status.PENDING).count(), 0)
+
+        # Custom wake word
+        wake_set = self.say("Change wake word to hey nova")
+        self.assertTrue(wake_set["success"])
+        pref = AssistantPreference.objects.get(user=self.alice)
+        self.assertEqual(pref.wake_word, "hey nova")
+        self.assertTrue(pref.wake_enabled)
+
+        wake_only = self.say("hey nova")
+        self.assertTrue(wake_only["awaiting_reply"])
+        wake_cmd = self.say("hey nova show my tasks")
+        self.assertTrue(wake_cmd["wake_triggered"])
+        self.assertEqual(wake_cmd["intent"], "SHOW_TASKS")
+
+    def test_meeting_intel_email_doc_qa_workflows_and_insights(self, _):
+        dt = timezone.now() + timedelta(hours=2)
+        m = Meeting.objects.create(user=self.alice, title="Sprint Sync", meeting_datetime=dt)
+
+        # Meeting intelligence: notes -> summary & action items -> tasks
+        mi = self.say("Add meeting notes for Sprint Sync: We need to finalize API docs and send test report.")
+        self.assertTrue(mi["success"])
+        m.refresh_from_db()
+        self.assertTrue(bool(m.summary))
+        self.assertGreaterEqual(len(m.action_items), 1)
+
+        mi_tasks = self.say("Turn action items from Sprint Sync into tasks")
+        self.assertTrue(mi_tasks["success"])
+        self.assertGreaterEqual(Task.objects.filter(user=self.alice).count(), 1)
+
+        # Email draft assistant + context refinement
+        draft_res = self.say("Draft an email to Sara about Q4 budget approval")
+        self.assertTrue(draft_res["success"])
+        self.assertEqual(EmailDraft.objects.filter(user=self.alice).count(), 1)
+        ref_res = self.say("Make it shorter")
+        self.assertTrue(ref_res["success"])
+        self.assertEqual(EmailDraft.objects.filter(user=self.alice).count(), 1)
+        notes_pg = self.c.get(reverse("notes_page"))
+        self.assertContains(notes_pg, "Email drafts")
+
+        # Document intelligence offline summarize & Q&A
+        ok = SimpleUploadedFile("brief.txt", b"Budget allocation prioritizes cloud security. Launch is set for Friday.")
+        self.c.post(reverse("api-documents"), {"file": ok}, format="multipart")
+        sum_doc = self.say("Summarize my uploaded document")
+        self.assertTrue(sum_doc["success"])
+        qa_doc = self.say("What does the document say about launch?")
+        self.assertIn("Friday", qa_doc["response"])
+
+        # Voice workflow builder + trigger run
+        wf = self.say("Create a workflow called morning check to give my daily briefing and prioritize my tasks")
+        self.assertTrue(wf["success"])
+        self.assertEqual(VoiceWorkflow.objects.filter(user=self.alice).count(), 1)
+        wf_run = self.say("morning check")
+        self.assertTrue(wf_run["success"])
+        self.assertEqual(wf_run["source"], "workflow")
+
+        # Smart planner, proactive suggestions, productivity insights & APIs
+        self.assertTrue(self.say("Plan my day")["success"])
+        self.assertTrue(self.say("Any suggestions?")["success"])
+        self.assertTrue(self.say("Weekly productivity report")["success"])
+        ins = self.c.get(reverse("api-insights"))
+        self.assertEqual(ins.status_code, 200)
+        self.assertIn("productivity", ins.json())
+        self.assertIn("planner", ins.json())
+        for doc in Document.objects.filter(user=self.alice):
+            if doc.file:
+                doc.file.delete(save=False)
+
+    def test_voice_only_mode_and_ui_voice_commands(self, _):
+        dash = self.c.get(reverse("dashboard"))
+        html = dash.content.decode("utf-8")
+        self.assertIn('data-voice-only="true"', html)
+        main_section = html.split('<main class="main" id="page-main">', 1)[1].split("</main>", 1)[0]
+        self.assertNotIn("<button", main_section)
+        self.assertNotIn("<input", main_section)
+        self.assertNotIn("<select", main_section)
+        self.assertNotIn("<a ", main_section)
+
+        self.assertEqual(self.say("Switch to midnight theme")["ui_command"]["theme"], "midnight")
+        self.assertEqual(self.say("Switch to lavender theme")["ui_command"]["theme"], "lavender")
+        self.assertEqual(self.say("Set voice tone to warm")["ui_command"]["voice_preset"], "warm")
+        self.assertEqual(self.say("Mute voice")["ui_command"]["action"], "mute")
+        self.assertEqual(self.say("Unmute voice")["ui_command"]["action"], "unmute")
+        self.assertEqual(self.say("Speak faster")["ui_command"]["action"], "faster")
+        self.assertEqual(self.say("Scroll down")["ui_command"]["action"], "scroll_down")
+        self.assertEqual(self.say("Turn off voice enhancer")["ui_command"]["action"], "enhancer_off")
+        self.assertEqual(self.say("Turn on voice enhancer")["ui_command"]["action"], "enhancer_on")
+
+        doc_res = self.say("Create a document called Q1 Notes saying Security audit passed")
+        self.assertTrue(doc_res["success"])
+        self.assertTrue(Document.objects.filter(user=self.alice, title="Q1 Notes").exists())
+
+        self.say("Draft an email to Alex about Q1 Notes")
+        copy_res = self.say("Copy email draft")
+        self.assertTrue(copy_res["success"])
+        self.assertIn("Q1 Notes", copy_res["ui_command"]["copy_text"])
+
+        out_ask = self.say("Log me out")
+        self.assertTrue(out_ask["needs_confirmation"])
+        out_yes = self.say("yes")
+        self.assertEqual(out_yes["ui_command"]["action"], "logout")
+
+        for doc in Document.objects.filter(user=self.alice):
+            if doc.file:
+                doc.file.delete(save=False)

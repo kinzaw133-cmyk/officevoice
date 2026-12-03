@@ -7,7 +7,7 @@
      data-login-url="{% url 'login' %}" data-icons="{% static 'images/icons.svg' %}">
 <header class="topbar">
   <div><p class="muted" id="clock-date"></p><h1>Hello, {{ user.first_name|default:user.username }}</h1>
-  <p class="grad">How can I help you today?</p></div>
+  <p class="grad">Voice-only AI assistant — speak anytime</p></div>
   <div class="topbar-right"><span class="clock" id="clock-time"></span><span class="avatar">{{ user.username|slice:":1"|upper }}</span></div>
 </header>
 
@@ -16,81 +16,58 @@
     <div class="card-head"><h2 id="voice-h">Live voice</h2><div class="head-pills"><span class="pill enh-pill" id="enhancer-badge" data-on="true"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-spark"/></svg><span id="enhancer-badge-text">AI Enhancer On</span></span><span class="pill" id="pill" data-state="idle"><i></i><span id="status">Idle</span></span></div></div>
     <div class="stage" id="stage" data-state="idle">
       <canvas id="wave" aria-hidden="true"></canvas>
-      <button id="orb" class="orb" type="button" aria-pressed="false" aria-label="Start listening">
-        <svg class="icon"><use href="{% static 'images/icons.svg' %}#i-mic"/></svg></button>
+      <div id="orb" class="orb" role="img" aria-label="Hands-free voice indicator">
+        <svg class="icon"><use href="{% static 'images/icons.svg' %}#i-mic"/></svg></div>
     </div>
     <p class="live" id="interim" aria-live="polite"></p>
-    <p class="hint" id="hint"></p>
-    <div class="controls">
-      <button class="btn primary" id="start" type="button"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-mic"/></svg>Start listening</button>
-      <button class="btn" id="stop" type="button" disabled><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-stop"/></svg>Stop</button>
-      <button class="btn" id="mute" type="button" aria-pressed="false"><svg class="icon" id="mute-icon"><use href="{% static 'images/icons.svg' %}#i-volume"/></svg><span id="mute-text">Mute voice</span></button>
+    <p class="hint" id="hint">Listening hands-free — speak your command. Mouse &amp; keyboard commands are disabled.</p>
+    <div class="voice-guide" id="voice-lock-note">
+      <span class="pill">Hands-free Voice Only</span>
+      <span class="pill" id="mute-pill">Voice: Active</span>
+      <span class="pill" id="speed-pill">Speed: 1.0x</span>
+    </div>
+    <div class="proactive-bar" id="proactive-bar" hidden>
+      <span class="proactive-msg" id="proactive-msg"></span>
+      <span class="pill" id="proactive-btn"></span>
     </div>
     <div class="stats">
-      <a href="{% url 'tasks_page' %}" data-spa><b id="s-pending">0</b><small>Pending tasks</small></a>
-      <a href="{% url 'tasks_page' %}" data-spa><b id="s-today">0</b><small>Due today</small></a>
-      <a href="{% url 'tasks_page' %}" data-spa><b id="s-done">0</b><small>Completed</small></a>
-      <a href="{% url 'meetings_page' %}" data-spa><b id="s-meet">0</b><small>Meetings today</small></a>
+      <div class="stat-tile"><b id="s-pending">0</b><small>Pending tasks</small></div>
+      <div class="stat-tile"><b id="s-today">0</b><small>Due today</small></div>
+      <div class="stat-tile"><b id="s-done">0</b><small>Completed</small></div>
+      <div class="stat-tile"><b id="s-meet">0</b><small>Meetings today</small></div>
     </div>
   </section>
 
   <aside class="side">
     <section class="card enhancer-card" aria-labelledby="enh-h">
-      <div class="card-head"><h2 id="enh-h">AI Voice Enhancer</h2>
-        <label class="switch"><input type="checkbox" id="enh-master" checked><span id="enh-master-label">On</span></label></div>
-      <div class="row-2">
-        <div>
-          <label class="field" for="lang-select">Language</label>
-          <select id="lang-select">
-            <option value="en-US">English (US)</option>
-            <option value="en-GB">English (UK)</option>
-            <option value="es-ES">Español</option>
-            <option value="fr-FR">Français</option>
-            <option value="ur-PK">اردو</option>
-          </select>
-        </div>
-        <div>
-          <label class="field" for="voice-preset">Voice tone</label>
-          <select id="voice-preset">
-            <option value="balanced">Balanced AI</option>
-            <option value="warm">Warm Studio</option>
-            <option value="crisp">Crisp Clarity</option>
-            <option value="calm">Calm Briefing</option>
-          </select>
-        </div>
+      <div class="card-head">
+        <h2 id="enh-h">AI Voice Enhancer</h2>
+        <span class="pill enh-pill" id="enh-master">On</span>
       </div>
-      <details class="more-opts">
-        <summary>Voice &amp; filter controls <span class="clarity-chip" id="clarity-chip">DSP ready</span></summary>
-        <div class="more-body">
-          <p class="muted enh-sub" id="enh-status">Mic noise filter, smart cleanup &amp; enhanced voice output.</p>
-          <label class="field" for="voice-select">Assistant voice</label><select id="voice-select"></select>
-          <label class="field" for="rate">Speaking speed</label><input id="rate" type="range" min="0.7" max="1.3" step="0.05" value="1">
-          <div class="enh-opts">
-            <label class="check"><input type="checkbox" id="enh-audio" checked><span>Mic noise filter</span></label>
-            <label class="check"><input type="checkbox" id="enh-text" checked><span>Smart cleanup</span></label>
-          </div>
-          <button class="btn small" id="test-voice" type="button"><svg class="icon"><use href="{% static 'images/icons.svg' %}#i-spark"/></svg>Preview voice</button>
-        </div>
-      </details>
+      <div class="kv-grid">
+        <div class="kv-box"><small>Language</small><b id="lang-select">English (US)</b></div>
+        <div class="kv-box"><small>Voice tone</small><b id="voice-preset">Balanced AI</b></div>
+        <div class="kv-box"><small>Mic filter &amp; cleanup</small><b id="enh-status">Active</b></div>
+        <div class="kv-box"><small>Signal clarity</small><b id="clarity-chip">DSP ready</b></div>
+      </div>
+      <p class="muted enh-sub" id="test-voice">Say “Switch to Urdu”, “Dark theme”, “Warm voice tone”, “Mute voice”, or “Set wake word to hey nova”.</p>
     </section>
 
     <section class="card transcript"><div class="card-head"><h2>Transcript</h2>
-      <label class="switch"><input type="checkbox" id="show-tr" checked><span>Show</span></label></div>
+      <span class="pill" id="show-tr">Showing</span></div>
       <ol id="transcript" aria-live="polite"></ol></section>
   </aside>
 
   <section class="card up-next">
-    <div class="card-head"><h2>Up next</h2><a class="muted link-sm" href="{% url 'meetings_page' %}" data-spa>View schedule</a></div>
+    <div class="card-head"><h2>Up next</h2><span class="muted link-sm">Say “Show my meetings” or “Show reminders”</span></div>
     <div class="split-list">
       <div><h3 class="sub-h">Meetings</h3><ul class="rows" id="l-meet"></ul></div>
       <div><h3 class="sub-h">Reminders</h3><ul class="rows" id="l-rem"></ul></div>
     </div>
   </section>
 
-  <section class="card docs"><div class="card-head"><h2>Document assistant</h2>
-    <label class="btn small"><input type="file" id="doc-file" accept=".pdf,.docx,.txt,.md" hidden>
-      <svg class="icon"><use href="{% static 'images/icons.svg' %}#i-upload"/></svg>Upload</label></div>
-    <p class="muted" id="doc-msg" aria-live="polite">PDF, DOCX, TXT or MD up to 5 MB. Say “Summarize my uploaded document.”</p>
+  <section class="card docs"><div class="card-head"><h2>Document assistant</h2><span class="pill">Voice Ready</span></div>
+    <p class="muted" id="doc-msg" aria-live="polite">Say “Create a document called Brief saying ...”, “Summarize my uploaded document”, or “What does the document say about ...?”</p>
     <ul class="rows" id="l-doc"></ul></section>
 </div>
 </div>

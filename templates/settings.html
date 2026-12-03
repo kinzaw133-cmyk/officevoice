@@ -1,27 +1,74 @@
 {% extends "app_base.html" %}
 {% block title %}Settings{% endblock %}
 {% block main %}
-<header class="topbar"><div><h1>Settings</h1><p class="muted">Manage appearance, account details, and voice history.</p></div></header>
+<header class="topbar"><div><h1>Settings</h1><p class="muted">All settings are controlled by voice. Say “Open dashboard” to return.</p></div></header>
+
 <section class="card"><h2>Theme</h2>
-  <p class="muted">Choose between the default Lavender Light theme and the Midnight Dark alternative.</p>
+  <p class="muted">Say “Switch to midnight theme” or “Switch to lavender theme”.</p>
   <div class="theme-grid">
-    <button type="button" class="theme-opt" data-theme-pick="lavender">
+    <div class="theme-opt" data-theme-pick="lavender">
       <span class="swatch swatch-lavender"></span>
       <span><b>Lavender Light</b><small>Default soft pastel interface</small></span>
-    </button>
-    <button type="button" class="theme-opt" data-theme-pick="midnight">
+    </div>
+    <div class="theme-opt" data-theme-pick="midnight">
       <span class="swatch swatch-midnight"></span>
       <span><b>Midnight Slate</b><small>Alternative dark workspace</small></span>
-    </button>
+    </div>
   </div>
 </section>
+
+<section class="card"><h2>Wake word &amp; bilingual mode</h2>
+  <div class="kv-grid">
+    <div class="kv-box"><small>Custom wake phrase</small><b id="set-wake-word">{{ preferences.wake_word }}</b></div>
+    <div class="kv-box"><small>Wake word status</small><b id="set-wake-enabled">{% if preferences.wake_enabled %}Enabled{% else %}Off{% endif %}</b></div>
+    <div class="kv-box"><small>Auto English &amp; Urdu</small><b id="set-auto-lang">{% if preferences.auto_language %}Enabled{% else %}Off{% endif %}</b></div>
+    <div class="kv-box"><small>Voice hint</small><b>Say “Change wake word to hey nova”</b></div>
+  </div>
+</section>
+
+<section class="card"><h2>Productivity insights (7 days)</h2>
+  <div class="stats compact-stats">
+    <div><b>{{ insights.completed_week }}</b><small>Completed (7d)</small></div>
+    <div><b>{{ insights.completion_rate }}%</b><small>Completion rate</small></div>
+    <div><b>{{ insights.high_priority_open }}</b><small>High priority open</small></div>
+    <div><b>{{ insights.voice_commands_week }}</b><small>Voice commands</small></div>
+  </div>
+  <p class="muted" style="margin-top:10px">{{ insights.speech }}</p>
+</section>
+
+<section class="card"><h2>Personal AI memory</h2>
+  {% if not memories %}<p class="empty">No saved memories yet. Say “Remember that I prefer morning meetings.”</p>{% endif %}
+  <ul class="rows">
+  {% for m in memories %}
+    <li>
+      <div><b>{{ m.value }}</b><small>{{ m.get_category_display }} · Say “Forget {{ m.key|cut:"_" }}”</small></div>
+      <span class="badge">Approved</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+
+<section class="card"><h2>Voice workflows</h2>
+  {% if not workflows %}<p class="empty">No workflows yet. Say “Create a workflow called morning routine to give my daily briefing and prioritize my tasks.”</p>{% endif %}
+  <ul class="rows">
+  {% for w in workflows %}
+    <li>
+      <div><b>{{ w.name }}</b><small>Say “{{ w.trigger_phrase }}” · {{ w.steps|join:" → " }} · Ran {{ w.run_count }}x</small></div>
+      <span class="badge">{% if w.is_active %}Active{% else %}Paused{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+
 <section class="card"><h2>Account</h2>
   <ul class="rows"><li><div><b>{{ user.first_name|default:user.username }}</b><small>{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</small></div></li></ul>
 </section>
-<section class="card"><h2>Voice command history</h2>
+
+<section class="card">
+  <div class="card-head"><h2>Voice command history</h2><span class="muted">Say “Undo that” or “Clear voice history”</span></div>
   {% if not history %}<p class="empty">No commands yet.</p>{% endif %}
   <ul class="rows">{% for c in history %}
-    <li><div><b>“{{ c.recognized_command }}”</b><small>{{ c.assistant_response|truncatechars:140 }}</small></div><span class="muted">{{ c.created_at|date:"M j, g:i A" }}</span></li>
+    <li><div><b>“{{ c.recognized_command }}”</b><small>{{ c.detected_intent }} · {{ c.language }} · {{ c.assistant_response|truncatechars:140 }}</small></div><span class="muted">{{ c.created_at|date:"M j, g:i A" }}</span></li>
   {% endfor %}</ul>
 </section>
 {% endblock %}
